@@ -258,16 +258,25 @@ if command -v go-task &>/dev/null; then
 	fi
 fi
 
-# clear /tmp/ai if it exists,	 and make it, then jump into it, and run 'claude' then exit back out of the dir and remove it
-function ai() {
+# clear /tmp/ai if it exists, and make it, then jump into it, run the given
+# command, then exit back out of the dir and remove it
+function _ai_tmp() {
 	if [ -d /tmp/ai ]; then
 		rm -rf /tmp/ai
 	fi
 	mkdir /tmp/ai
 	cd /tmp/ai || return
-	claude "$@"
+	"$@"
 	cd - || return
 	rm -rf /tmp/ai
+}
+function ai() { _ai_tmp claude "$@"; }
+# same as ai, but with claude.ai connectors (Gmail, Drive, Calendar…) enabled
+function aimail() { _ai_tmp env ENABLE_CLAUDEAI_MCP_SERVERS=true claude "$@"; }
+# claude with connectors enabled, in ~/personal
+function aip() {
+	cd ~/personal || return
+	ENABLE_CLAUDEAI_MCP_SERVERS=true claude "$@"
 }
 function ta() {
 	if [ -z "$1" ]; then
