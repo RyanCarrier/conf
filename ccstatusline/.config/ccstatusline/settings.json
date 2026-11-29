@@ -59,8 +59,20 @@
         "type": "weekly-usage",
         "metadata": {
           "invert": "false",
-          "display": "progress"
-        }
+          "display": "progress",
+          "cursor": "true"
+        },
+        "rawValue": false
+      },
+      {
+        "id": "d30482d6-7e3b-4a50-a138-342d21ceab35",
+        "type": "weekly-reset-timer",
+        "metadata": {
+          "display": "time",
+          "absolute": "false",
+          "label": " "
+        },
+        "color": "blue"
       }
     ],
     [
@@ -88,18 +100,18 @@
       }
     ]
   ],
-  "flexMode": "full-minus-40",
-  "compactThreshold": 60,
   "colorLevel": 3,
   "defaultPaddingSide": "both",
   "inheritSeparatorColors": false,
   "globalBold": false,
   "gitCacheTtlSeconds": 5,
+  "terminalWidthCacheTtlSeconds": 5,
+  "customCommandCacheTtlSeconds": 0,
   "minimalistMode": false,
   "powerline": {
     "enabled": false,
     "separators": [
-      "\ue0b0"
+      ""
     ],
     "separatorInvertBackground": [
       false
