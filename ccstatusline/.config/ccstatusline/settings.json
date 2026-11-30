@@ -9,6 +9,15 @@
         "rawValue": true
       },
       {
+        "id": "5c1de2c6-0a1b-4586-9583-b892322010c2",
+        "type": "thinking-effort",
+        "rawValue": true,
+        "metadata": {
+          "levelColors": "true",
+          "brackets": "()"
+        }
+      },
+      {
         "id": "2",
         "type": "separator"
       },
@@ -57,22 +66,22 @@
       {
         "id": "5c166558-3363-4fac-b1b9-5345c0936a19",
         "type": "weekly-usage",
+        "rawValue": false,
         "metadata": {
           "invert": "false",
           "display": "progress",
           "cursor": "true"
-        },
-        "rawValue": false
+        }
       },
       {
         "id": "d30482d6-7e3b-4a50-a138-342d21ceab35",
         "type": "weekly-reset-timer",
+        "color": "blue",
         "metadata": {
           "display": "time",
           "absolute": "false",
           "label": " "
-        },
-        "color": "blue"
+        }
       }
     ],
     [
