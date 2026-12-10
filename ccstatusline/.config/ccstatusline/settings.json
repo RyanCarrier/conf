@@ -106,6 +106,14 @@
         "id": "a48cb6c0-b8ee-4be9-8813-75d89896909d",
         "type": "git-changes",
         "rawValue": false
+      },
+      {
+        "id": "539c7650-1b90-40a8-a50d-fe08681d4d5c",
+        "type": "flex-separator"
+      },
+      {
+        "id": "9804b2ac-e590-43b4-94ed-26580766c3b4",
+        "type": "git-review"
       }
     ]
   ],
