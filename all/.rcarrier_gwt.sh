@@ -278,9 +278,9 @@ function gwtauto() {
 	echo "paste into claude:"
 	echo "/rc-toolkit:auto-branch ${desc}"
 	if [ -n "$model" ]; then
-		claude --model "$model"
+		claude --remote-control "$branch" --model "$model"
 	else
-		claude
+		claude --remote-control "$branch"
 	fi
 }
 
@@ -339,8 +339,8 @@ function gwtatauto() {
 		return
 	fi
 	tn "$session" -d
-	local claude_cmd='claude'
-	[ -n "$model" ] && claude_cmd="claude --model ${model}"
+	local claude_cmd="claude --remote-control '${branch}'"
+	[ -n "$model" ] && claude_cmd="${claude_cmd} --model ${model}"
 	tmux send-keys -t "$session" "$claude_cmd" Enter
 	# type the auto-branch command once claude's TUI is actually ready. Runs as
 	# a detached background poller so the attach below is instant and a fresh
@@ -440,8 +440,8 @@ function gwthcauto() {
 	echo "worktree: $worktree"
 
 	# fresh herdr workspace rooted in the worktree; claude launches inside it
-	local claude_cmd="claude"
-	[ -n "$model" ] && claude_cmd="claude --model ${model}"
+	local claude_cmd="claude --remote-control '${branch}'"
+	[ -n "$model" ] && claude_cmd="${claude_cmd} --model ${model}"
 	local ws_json ws_id pane
 	ws_json=$(herdr workspace create --cwd "$worktree" --label "$branch" --no-focus 2>&1) ||
 		{ echo "herdr workspace create failed:"; echo "$ws_json"; return 1; }
@@ -658,8 +658,8 @@ function gwthauto() {
 	echo "claude opening here (pane $pane); /auto-branch will be typed when ready"
 	[ -n "$logf" ] && echo "gwthauto log: $logf  (tail -f from another pane to watch)"
 	if [ -n "$model" ]; then
-		claude --model "$model"
+		claude --remote-control "$branch" --model "$model"
 	else
-		claude
+		claude --remote-control "$branch"
 	fi
 }

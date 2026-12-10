@@ -17,6 +17,8 @@ else
 	export ANDROID_SDK_ROOT="/opt/android-sdk"
 fi
 export JAVA_HOME='/usr/lib/jvm/default'
+# Claude Code: let foreground Bash calls run up to 21 min (rc-toolkit agy reviews need exactly this)
+export BASH_MAX_TIMEOUT_MS=1260000
 export ANDROID_HOME="$ANDROID_SDK_ROOT"
 CHROME_EXECUTABLE=$(which google-chrome-stable)
 export CHROME_EXECUTABLE
