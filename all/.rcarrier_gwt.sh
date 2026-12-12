@@ -7,8 +7,9 @@
 # functions resolve at call time, so living in separate files is fine as long as
 # both are sourced into the same shell.
 #
-# Auto-launchers (all take a leading -m/--model, then an issue number or task desc;
-# the haiku branch-namer is unaffected by -m):
+# Auto-launchers (all take leading -m/--model and -e/--effort, then an issue number
+# or task desc; effort is low|medium|high|xhigh|max; the haiku branch-namer is
+# unaffected by -m/-e):
 #   gwtauto    plain: claude opens in the current terminal (no tmux/herdr)
 #   gwtatauto  tmux: new session, claude opened + /auto-branch typed via send-keys
 #   gwthcauto  herdr CREATE: new workspace + worktree, backgrounded, notifies
@@ -218,6 +219,14 @@ __gwt_branch() {
 	return 1
 }
 
+# -e/--effort value check shared by the auto-launchers (empty = claude's default)
+__gwt_check_effort() {
+	case "$1" in
+	"" | low | medium | high | xhigh | max) return 0 ;;
+	*) echo "effort must be low, medium, high, xhigh or max (got: $1)"; return 1 ;;
+	esac
+}
+
 # gwtatauto without the tmux: a headless haiku names the branch, gwta worktrees
 # + cds into it, then claude opens right here in the current terminal. A plain
 # foreground claude can't be handed the command typed-but-unsubmitted (that was a
@@ -229,7 +238,7 @@ __gwt_branch() {
 #   gwtauto -m opus 123
 #   gwtauto --model fable make the retry backoff jittered
 _gwtauto_usage() {
-	echo "usage: gwtauto [-m model] <issue# | description>"
+	echo "usage: gwtauto [-m model] [-e effort] <issue# | description>"
 	echo "  haiku names the branch, worktrees + cds in, opens claude here"
 	echo "  /auto-branch is printed to paste (a foreground claude can't be pre-typed)"
 	echo "  e.g. gwtauto 123 | gwtauto -m opus make the retry backoff jittered"
@@ -237,7 +246,7 @@ _gwtauto_usage() {
 function gwtauto() {
 	# optional leading -m/--model <model>; everything after is the issue number
 	# or task description, so the flag has to be parsed off the front first
-	local model=""
+	local model="" effort=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 		-m | --model)
@@ -250,6 +259,11 @@ function gwtauto() {
 			;;
 		--model=*) model="${1#--model=}"; shift ;;
 		-m=*) model="${1#-m=}"; shift ;;
+		-e | --effort)
+			if [ -z "$2" ]; then echo "gib an effort level after $1"; return 1; fi
+			effort="$2"; shift 2 ;;
+		--effort=*) effort="${1#--effort=}"; shift ;;
+		-e=*) effort="${1#-e=}"; shift ;;
 		# reject unknown flags instead of letting *) swallow them into the
 		# description (a stray -f would silently drop -m and pollute the task
 		# text); a real description never starts with a dash
@@ -257,6 +271,7 @@ function gwtauto() {
 		*) break ;;
 		esac
 	done
+	__gwt_check_effort "$effort" || return 1
 
 	if [ -z "$1" ]; then
 		_gwtauto_usage
@@ -277,11 +292,10 @@ function gwtauto() {
 	# worktree gwta just cd'd us into.
 	echo "paste into claude:"
 	echo "/rc-toolkit:auto-branch ${desc}"
-	if [ -n "$model" ]; then
-		claude --remote-control "$branch" --model "$model"
-	else
-		claude --remote-control "$branch"
-	fi
+	local -a claude_args=(--remote-control "$branch")
+	[ -n "$model" ] && claude_args+=(--model "$model")
+	[ -n "$effort" ] && claude_args+=(--effort "$effort")
+	claude "${claude_args[@]}"
 }
 
 # the default way to start work: hand it what you'd give /auto-branch (an issue
@@ -293,12 +307,12 @@ function gwtauto() {
 #   gwtatauto -m opus 123
 #   gwtatauto --model fable make the retry backoff jittered
 _gwtatauto_usage() {
-	echo "usage: gwtatauto [-m model] <issue# | description>"
+	echo "usage: gwtatauto [-m model] [-e effort] <issue# | description>"
 	echo "  like gwtauto but a new tmux session with /auto-branch typed (not submitted)"
 	echo "  e.g. gwtatauto 123 | gwtatauto -m opus make the retry backoff jittered"
 }
 function gwtatauto() {
-	local model=""
+	local model="" effort=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 		-m | --model)
@@ -311,10 +325,16 @@ function gwtatauto() {
 			;;
 		--model=*) model="${1#--model=}"; shift ;;
 		-m=*) model="${1#-m=}"; shift ;;
+		-e | --effort)
+			if [ -z "$2" ]; then echo "gib an effort level after $1"; return 1; fi
+			effort="$2"; shift 2 ;;
+		--effort=*) effort="${1#--effort=}"; shift ;;
+		-e=*) effort="${1#-e=}"; shift ;;
 		-*) echo "unknown flag: $1"; _gwtatauto_usage; return 1 ;;
 		*) break ;;
 		esac
 	done
+	__gwt_check_effort "$effort" || return 1
 
 	if [ -z "$1" ]; then
 		_gwtatauto_usage
@@ -341,6 +361,7 @@ function gwtatauto() {
 	tn "$session" -d
 	local claude_cmd="claude --remote-control '${branch}'"
 	[ -n "$model" ] && claude_cmd="${claude_cmd} --model ${model}"
+	[ -n "$effort" ] && claude_cmd="${claude_cmd} --effort ${effort}"
 	tmux send-keys -t "$session" "$claude_cmd" Enter
 	# type the auto-branch command once claude's TUI is actually ready. Runs as
 	# a detached background poller so the attach below is instant and a fresh
@@ -392,7 +413,7 @@ function gwtatauto() {
 #   gwthcauto -g 123            # also press enter to launch /auto-branch right away
 #   gwthcauto -f 123            # switch to the new workspace (default: background + notify)
 _gwthcauto_usage() {
-	echo "usage: gwthcauto [-m model] [-f] [-g] <issue# | description>"
+	echo "usage: gwthcauto [-m model] [-e effort] [-f] [-g] <issue# | description>"
 	echo "  herdr CREATE: new workspace + worktree, backgrounded + notifies when ready"
 	echo "  -f focus the new workspace, -g also submit /auto-branch (default: typed)"
 	echo "  e.g. gwthcauto 123 | gwthcauto -m opus -f make the retry backoff jittered"
@@ -404,7 +425,7 @@ function gwthcauto() {
 	# optional leading -m/--model <model>, same front-parse as gwtauto.
 	# -g/--go/--enter/--submit also presses enter to launch /auto-branch (default: typed, not submitted).
 	# -f/--focus switches to the new workspace (default: background, notify when ready).
-	local model="" submit="" focus=""
+	local model="" effort="" submit="" focus=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 		-m | --model)
@@ -412,12 +433,18 @@ function gwthcauto() {
 			model="$2"; shift 2 ;;
 		--model=*) model="${1#--model=}"; shift ;;
 		-m=*) model="${1#-m=}"; shift ;;
+		-e | --effort)
+			if [ -z "$2" ]; then echo "gib an effort level after $1"; return 1; fi
+			effort="$2"; shift 2 ;;
+		--effort=*) effort="${1#--effort=}"; shift ;;
+		-e=*) effort="${1#-e=}"; shift ;;
 		-g | --go | --enter | --submit) submit=1; shift ;;
 		-f | --focus) focus=1; shift ;;
 		-*) echo "unknown flag: $1"; _gwthcauto_usage; return 1 ;;
 		*) break ;;
 		esac
 	done
+	__gwt_check_effort "$effort" || return 1
 	if [ -z "$1" ]; then
 		_gwthcauto_usage
 		return 1
@@ -442,6 +469,7 @@ function gwthcauto() {
 	# fresh herdr workspace rooted in the worktree; claude launches inside it
 	local claude_cmd="claude --remote-control '${branch}'"
 	[ -n "$model" ] && claude_cmd="${claude_cmd} --model ${model}"
+	[ -n "$effort" ] && claude_cmd="${claude_cmd} --effort ${effort}"
 	local ws_json ws_id pane
 	ws_json=$(herdr workspace create --cwd "$worktree" --label "$branch" --no-focus 2>&1) ||
 		{ echo "herdr workspace create failed:"; echo "$ws_json"; return 1; }
@@ -515,7 +543,7 @@ function gwthcauto() {
 #   gwthauto -m opus 123
 #   gwthauto -g 123            # also press enter to launch /auto-branch right away
 _gwthauto_usage() {
-	echo "usage: gwthauto [-m model] [-g] <issue# | description>"
+	echo "usage: gwthauto [-m model] [-e effort] [-g] <issue# | description>"
 	echo "  herdr in-place: names branch, worktrees + cds THIS pane in, opens claude here"
 	echo "  -g also submit /auto-branch (default: typed, not submitted)"
 	echo "  (-f/--focus is gwthcauto only -- in-place has nothing to focus)"
@@ -545,7 +573,7 @@ function gwthauto() {
 	# optional leading -m/--model <model>, same front-parse as gwthcauto.
 	# -g/--go/--enter/--submit also presses enter to launch /auto-branch (default: typed, not submitted).
 	# no -f/--focus: you're already in this workspace, there's nothing to switch to.
-	local model="" submit=""
+	local model="" effort="" submit=""
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 		-m | --model)
@@ -553,6 +581,11 @@ function gwthauto() {
 			model="$2"; shift 2 ;;
 		--model=*) model="${1#--model=}"; shift ;;
 		-m=*) model="${1#-m=}"; shift ;;
+		-e | --effort)
+			if [ -z "$2" ]; then echo "gib an effort level after $1"; return 1; fi
+			effort="$2"; shift 2 ;;
+		--effort=*) effort="${1#--effort=}"; shift ;;
+		-e=*) effort="${1#-e=}"; shift ;;
 		-g | --go | --enter | --submit) submit=1; shift ;;
 		# -f/--focus lands here too: gwthauto is in-place, so it's rejected rather
 		# than swallowed into the description (which dropped -m and broke naming)
@@ -560,6 +593,7 @@ function gwthauto() {
 		*) break ;;
 		esac
 	done
+	__gwt_check_effort "$effort" || return 1
 	if [ -z "$1" ]; then
 		_gwthauto_usage
 		return 1
@@ -657,9 +691,8 @@ function gwthauto() {
 	# claude takes over this pane in the foreground; the poller above drives it.
 	echo "claude opening here (pane $pane); /auto-branch will be typed when ready"
 	[ -n "$logf" ] && echo "gwthauto log: $logf  (tail -f from another pane to watch)"
-	if [ -n "$model" ]; then
-		claude --remote-control "$branch" --model "$model"
-	else
-		claude --remote-control "$branch"
-	fi
+	local -a claude_args=(--remote-control "$branch")
+	[ -n "$model" ] && claude_args+=(--model "$model")
+	[ -n "$effort" ] && claude_args+=(--effort "$effort")
+	claude "${claude_args[@]}"
 }
