@@ -5,7 +5,7 @@ description: "Spin up an isolated Herdr workspace + git worktree for one or more
 
 # herdr-worktree
 
-Open a fresh Herdr workspace + git worktree for a GitHub issue (or ad-hoc task) and launch Claude in it, with `/rc-toolkit:auto-branch <issue>` typed. It is **submitted** (`-g`) when the user clearly asked for the agent to start, and **left for the user to submit** when unsure, so they can set model/effort first. Runs **in the background by default**: the new workspace is created unfocused and a desktop notification fires when Claude is ready, so a launch never pulls the user out of the workspace they are in. This is the Herdr-native version of `gwtatauto`.
+Open a fresh Herdr workspace + git worktree for a GitHub issue (or ad-hoc task) and launch Claude in it, with `/rc-toolkit:auto-branch <issue>` typed. It is **submitted** (`-g`) when the user clearly asked for the agent to start, and **left for the user to submit** when unsure, so they can review it first. Runs **in the background by default**: the new workspace is created unfocused and a desktop notification fires when Claude is ready, so a launch never pulls the user out of the workspace they are in. This is the Herdr-native version of `gwtatauto`.
 
 > There is an in-place sibling, `gwthauto` (no `c`), that does the same branch-name + worktree + typed `/auto-branch` flow **in the workspace you're already in** — no new workspace, no `-f`, quiet (no notifications). This skill is for the "spin up a fresh isolated workspace" case and uses `gwthcauto`; only reach for `gwthauto` if the user explicitly wants to take over the current workspace.
 
@@ -19,28 +19,32 @@ Open a fresh Herdr workspace + git worktree for a GitHub issue (or ad-hoc task) 
 One invocation per issue, via Bash:
 
 ```bash
-gwthcauto [-m <model>] [-f] [-g] <issue-number | "task description">
+gwthcauto [-m <model>] [-e <effort>] [-f] [-g] <issue-number | "task description">
 ```
 
 - `gwthcauto 146` — background; notifies when `/auto-branch` is typed and ready
-- `gwthcauto -m opus 146`
+- `gwthcauto -m opus -e high 146` — Opus at high effort
 - `gwthcauto --model fable make the retry backoff jittered`
 - `gwthcauto -f 146` — also switch to the new workspace (default: stay put)
-- `gwthcauto -g 146` — also submit `/auto-branch` (auto-launch at default effort)
+- `gwthcauto -g 146` — also submit `/auto-branch` (auto-launch)
 
 Pick the flags from what the user asked for:
 
 - `-g`/`--go` (submit `/auto-branch`) when the request clearly means "start the agent working". Examples: "start it", "set it off", "set off an agent", "kick it off", "launch it", "get an agent on it", "let it run", "don't wait for me", "submit it".
-- **No `-g` when unsure.** Leave it typed for the user to submit when the request only says to create or open the worktree ("spin up a worktree", "open a workspace for #146", "get it ready"), when the user mentions setting effort or model themselves, or when you cannot tell which they meant. A typed command costs the user one Enter. A wrongly started agent costs a run they did not want.
+- **No `-g` when unsure.** Leave it typed for the user to submit when the request only says to create or open the worktree ("spin up a worktree", "open a workspace for #146", "get it ready"), when the user says they want to set something in the pane themselves, or when you cannot tell which they meant. A typed command costs the user one Enter. A wrongly started agent costs a run they did not want.
 - `-f`/`--focus` only when they want to be taken there — "switch me to it", "open it in front of me", "take me to that workspace", "focus it". Combine with `-g` if they ask for both (`gwthcauto -g -f 146`).
 
-`-g` submits at the session's default effort. If the issue carries a `Suggested model ... (effort: ...)` line, the model still goes in `-m`, but say in your report that effort was not set, so the user can adjust it in the pane.
+`-e`/`--effort` (`low | medium | high | xhigh | max`) sets Claude's effort at launch; `gwthcauto` rejects any other value before it makes a branch. Always pass it: take it from the issue's `Suggested model ... (effort: ...)` line, or from the user if they name one (the user's choice wins). With no hint, use the mapping below. Report the model and effort you launched with.
 
 It: has a headless haiku name the branch, `gwta` creates the worktree (in a subshell, so the caller's pane does not move), opens a new Herdr workspace at the worktree with Claude **unfocused** (background), and — via a background poller — types `/rc-toolkit:auto-branch <issue>` into that pane once Claude is ready, **without submitting it**, then fires a `worktree ready` desktop notification. `-f/--focus` switches to the workspace instead; `-g` also presses Enter to launch.
 
 ## Model mapping
 
-Default **Opus**. Use `-m opus` explicitly for Trivial–High. Use `-m fable` **only** for genuinely High + open-ended long-horizon work (native/FFI/concurrency, can't be proven locally). If the issue body carries a `Suggested model:` line, follow it.
+Default **Opus**. Use `-m opus` explicitly for Trivial–High. Use `-m fable` **only** for genuinely High + open-ended long-horizon work (native/FFI/concurrency, can't be proven locally). If the issue body carries a `Suggested model:` line, follow it, effort included.
+
+Effort with no hint: Trivial/Low → `-e medium`, Medium → `-e high`, High → `-e xhigh`.
+
+To change effort on a session that is already running, type `/effort <level>` into its pane (`herdr pane send-text <pane> "/effort xhigh"`, then `herdr pane send-keys <pane> Enter`). It works while the agent is busy and applies from its next reply. It also saves that level as the user's default for new sessions, so say so.
 
 ## Guardrails
 
